@@ -4,38 +4,31 @@
 
 ## What This Project Does
 
-A password strength checker that classifies any password as **WEAK**, **MEDIUM**, or **STRONG** based on:
+A password strength checker that classifies any password as **WEAK**, **MEDIUM**, or **STRONG** (or **INVALID** for empty/whitespace-only inputs) based on:
 - Length validation (< 8 chars = immediate fail)
 - Character variety: uppercase, lowercase, digits, symbols
 - Detection of commonly used / leaked passwords
-- Detection of repeated character patterns
+- Detection of repeated character runs (e.g., `aaa`, `111`)
+- Detection of sequential patterns and keyboard walks (e.g., `123`, `abcd`, `qwer`)
+- Approximate character-pool entropy estimation (bits)
 
-Built in **Python** (core logic + CLI), **Pandas** (batch CSV analysis), and **C++** (alternate implementation).
+Built in **Python** (core logic + CLI), **Pandas** (batch CSV analysis), and **C++17** (standalone implementation).
 
 ---
 
 ## Project Structure
 
 ```
-password-strength-checker/
-│
-├── python/
-│   ├── checker.py       ← Core strength logic (functions)
-│   ├── main.py          ← Interactive CLI (Python)
-│   └── analyze.py       ← Batch CSV analysis using Pandas
-│
-├── cpp/
-│   └── checker.cpp      ← Full C++ implementation
-│
-├── tests/
-│   └── test_checker.py  ← Unit tests (21 test cases)
-│
+Password_Strength_Checker/
+├── checker.py               ← Core strength logic & scoring engine
+├── main.py                  ← Interactive & single-shot CLI (supports --json)
+├── analyze.py               ← Batch CSV analysis using Pandas
+├── checker.cpp              ← Standalone C++17 implementation
+├── test_checker.py          ← Unit tests (28 test cases)
 ├── data/
-│   └── sample_passwords.csv  ← Sample input for batch analysis
-│
-├── reports/             ← Auto-generated after running analyze.py
-│   └── (output CSVs go here)
-│
+│   └── sample_passwords.csv ← Sample dataset for batch analysis
+├── reports/                 ← Auto-generated CSV reports (gitignored)
+├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
@@ -46,36 +39,40 @@ password-strength-checker/
 
 ### Python — Interactive CLI
 ```bash
-cd python
-python main.py
+python3 main.py
 ```
 Type a password when prompted (input is hidden via `getpass`).
 
 ### Python — Single Password Check
 ```bash
-python main.py MyPassword123!
+python3 main.py "Tr0ub4dor&3!"
+# Machine-readable JSON output:
+python3 main.py "Tr0ub4dor&3!" --json
 ```
+Exits with status `0` for `MEDIUM`/`STRONG` and `1` for `WEAK`/`INVALID`.
 
 ### Pandas — Batch Analysis
 ```bash
-cd python
-python analyze.py ../data/sample_passwords.csv
+python3 analyze.py
+# Or specify a custom CSV and output directory:
+python3 analyze.py data/sample_passwords.csv -o reports
+# Print summary without writing files:
+python3 analyze.py --no-save
 ```
-Generates a detailed + summary CSV in `/reports/`.
+Generates detailed and summary CSVs in `reports/`.
 
 ### C++ — Compile & Run
 ```bash
-cd cpp
-g++ -std=c++17 -o checker checker.cpp
-./checker
+g++ -std=c++17 -Wall -Wextra -o checker checker.cpp
+./checker                  # Interactive mode
+./checker "Tr0ub4dor&3!"   # Single password mode
 ```
 
 ### Run Tests
 ```bash
-cd tests
-python test_checker.py
-# or with pytest:
-python -m pytest test_checker.py -v
+python3 test_checker.py
+# or with pytest (if installed):
+python3 -m pytest test_checker.py -v
 ```
 
 ---
@@ -96,8 +93,9 @@ python -m pytest test_checker.py -v
 - Lowercase letter present: +1
 - Digit present: +1
 - Symbol present: +1
-- Common/leaked password: score reset to 0
-- Repeated characters (3+ same in a row): −1
+- Repeated characters (3+ identical in a row): −1
+- Sequential patterns (`123`, `abcd`, `qwer`): −1
+- Common/leaked password: score hard-reset to 0 and forced `WEAK`
 
 ---
 
@@ -105,10 +103,11 @@ python -m pytest test_checker.py -v
 
 - **String handling** — Python's `.isupper()`, `.isdigit()`, `string.punctuation`
 - **Pythonic `any()`** — short-circuit evaluation instead of verbose loops
-- **`hmac.compare_digest()`** — constant-time comparison to prevent timing attacks
-- **Pandas** — batch processing, `.apply()`, groupby aggregations, CSV I/O
-- **C++ STL** — `std::set`, `std::transform`, character classification with `<cctype>`
-- **O(n) linear scan** — validation time grows linearly, not exponentially
+- **`hmac.compare_digest()`** — constant-time comparison without early exit to mitigate timing side-channels
+- **Entropy estimation** — log₂ character-pool bit estimation
+- **Pandas** — batch processing, structured metric extraction, aggregations, CSV I/O
+- **C++ STL** — `std::set`, `std::transform`, `<cctype>`, `<cmath>`
+- **O(n) linear scan** — validation time scales linearly with password length
 
 ---
 
@@ -117,17 +116,18 @@ python -m pytest test_checker.py -v
 ```
 =======================================================
    🔐  PASSWORD STRENGTH CHECKER
+   DecodeLabs | Cybersecurity Project 1
 =======================================================
 
-Enter password: ********
 
-—————————————————————————————————————————
+—————————————————————————————————————————————
   Password   : ************
   Length     : 12 characters
+  Entropy    : ~78.7 bits
   Score      : 6 / 7
 
   ✅  STRONG PASSWORD — Good to go
-—————————————————————————————————————————
+—————————————————————————————————————————————
 
   Character Mix:
     Uppercase : ✓
@@ -137,6 +137,8 @@ Enter password: ********
 
   Suggestions:
     → Password looks solid. Good work!
+
+—————————————————————————————————————————————
 ```
 
 ---
@@ -157,5 +159,3 @@ Python 3.8+ required. C++17 for the C++ version.
 > Average breach cost: $4.24M. (Source: Verizon DBIR)
 
 Password validation is the **gatekeeper before encryption**. A weak password, no matter how well it's hashed, is a security liability.
-
----

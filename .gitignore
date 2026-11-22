@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated batch reports
+reports/
+
+# C++ build artifacts
+checker
+*.out
+*.o
+
+# OS / Editor
+.DS_Store
